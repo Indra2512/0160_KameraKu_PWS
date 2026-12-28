@@ -39,32 +39,36 @@
   });
 
   function initTelegramBot() {
-    if (process.env.NODE_ENV === 'test') return;
-    if (!process.env.TELEGRAM_BOT_TOKEN) {
-      console.warn('[Telegram] TELEGRAM_BOT_TOKEN belum diatur, polling dilewati.');
-      return;
-    }
-
-    startTelegramPolling({
-      adminChatId: process.env.TELEGRAM_CHAT_ID,
-      getStockList: async () => {
-        const rows = await ProductModel.getAll();
-
-        return (rows || []).map((row) => ({
-          name: row.nama ?? 'Unit Kamera',
-          stock: row.jumlah_unit ?? 0,
-          status: row.status ?? (Number(row.jumlah_unit ?? 0) > 0 ? 'Tersedia' : 'Disewa'),
-          price: row.hargaSewa ?? row.hargasewa ?? 0,
-        }));
-      },
-    });
+  if (process.env.NODE_ENV === 'test') return;
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    console.log('[Telegram] Polling dimatikan di lingkungan Vercel/production.');
+    return;
+  }
+  if (!process.env.TELEGRAM_BOT_TOKEN) {
+    console.warn('[Telegram] TELEGRAM_BOT_TOKEN belum diatur, polling dilewati.');
+    return;
   }
 
-  if (process.env.NODE_ENV !== 'test') {
-    app.listen(config.port, () => {
-      console.log(`Server ${config.appName} berjalan pada http://localhost:${config.port}`);
-      initTelegramBot();
-    });
-  }
+  startTelegramPolling({
+    adminChatId: process.env.TELEGRAM_CHAT_ID,
+    getStockList: async () => {
+      const rows = await ProductModel.getAll();
 
-  module.exports = app;
+      return (rows || []).map((row) => ({
+        name: row.nama ?? 'Unit Kamera',
+        stock: row.jumlah_unit ?? 0,
+        status: row.status ?? (Number(row.jumlah_unit ?? 0) > 0 ? 'Tersedia' : 'Disewa'),
+        price: row.hargaSewa ?? row.hargasewa ?? 0,
+      }));
+    },
+  });
+}
+
+if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
+  app.listen(config.port, () => {
+    console.log(`Server ${config.appName} berjalan pada http://localhost:${config.port}`);
+    initTelegramBot();
+  });
+}
+
+module.exports = app;
