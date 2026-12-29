@@ -1,13 +1,23 @@
 const { Pool } = require('pg');
 const config = require('./index');
 
-const pool = new Pool({
-  host: config.db.host,
-  port: config.db.port,
-  user: config.db.user,
-  password: config.db.password,
-  database: config.db.database,
-});
+const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+
+const poolConfig = process.env.DATABASE_URL
+  ? {
+      connectionString: process.env.DATABASE_URL,
+      ssl: isProduction ? { rejectUnauthorized: false } : false,
+    }
+  : {
+      host: config.db.host,
+      port: config.db.port,
+      user: config.db.user,
+      password: config.db.password,
+      database: config.db.database,
+      ssl: isProduction ? { rejectUnauthorized: false } : false,
+    };
+
+const pool = new Pool(poolConfig);
 
 pool.on('error', (err) => {
   console.error('Error tidak terduga pada pool PostgreSQL:', err.message);
@@ -19,7 +29,9 @@ async function initDatabase() {
     client = await pool.connect();
     await client.query('SELECT NOW()');
     console.log(
-      `Berhasil terhubung ke PostgreSQL (${config.db.database} di ${config.db.host}:${config.db.port})`
+      process.env.DATABASE_URL
+        ? 'Berhasil terhubung ke PostgreSQL via DATABASE_URL'
+        : `Berhasil terhubung ke PostgreSQL (${config.db.database} di ${config.db.host}:${config.db.port})`
     );
 
     await client.query(`
